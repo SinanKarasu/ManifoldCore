@@ -20,6 +20,7 @@ public struct MeshData: Sendable, Equatable {
     public let indices:           [UInt32]
     public let gaussianCurvature: [Float]
     public let meanCurvature:     [Float]
+    public let maxDihedralAngles: [Float]
 
     public var vertexCount:   Int  { positions.count }
     public var triangleCount: Int  { indices.count / 3 }
@@ -27,6 +28,7 @@ public struct MeshData: Sendable, Equatable {
     public var hasCurvature:   Bool {
         gaussianCurvature.count == vertexCount && meanCurvature.count == vertexCount
     }
+    public var hasDihedralAngles: Bool { maxDihedralAngles.count == vertexCount }
 }
 
 // ─── Conversion from C++ MeshOutput ──────────────────────────────────────────
@@ -94,13 +96,19 @@ extension MeshData {
             count: Int(out.vertMeanCurvatureCount()),
             expectedCount: vertCount
         )
+        let maxDihedralAngles = scalarField(
+            pointer: out.vertMaxDihedralAnglePtr(),
+            count: Int(out.vertMaxDihedralAngleCount()),
+            expectedCount: vertCount
+        )
 
         return MeshData(
             positions: positions,
             normals: normals,
             indices: indices,
             gaussianCurvature: gaussianCurvature,
-            meanCurvature: meanCurvature
+            meanCurvature: meanCurvature,
+            maxDihedralAngles: maxDihedralAngles
         )
     }
 

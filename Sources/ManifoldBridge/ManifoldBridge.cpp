@@ -9,8 +9,10 @@
 
 #include <manifold/manifold.h>  // Manifold, MeshGL, Polygons, SimplePolygon, vec2
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <unordered_map>
 
 // ─── Pimpl ────────────────────────────────────────────────────────────────────
 
@@ -149,7 +151,8 @@ ManifoldShape ManifoldShape::mirror(float nx, float ny, float nz) const {
 // ─── Mesh extraction ──────────────────────────────────────────────────────────
 
 static MeshOutput meshOutput(const manifold::Manifold& input,
-                             bool includeCurvature) {
+                             bool includeCurvature,
+                             int refinementDivisions = 1) {
     MeshOutput out;
     if (input.IsEmpty()) return out;
 
@@ -157,9 +160,18 @@ static MeshOutput meshOutput(const manifold::Manifold& input,
     int meanProperty = -1;
     manifold::Manifold outputManifold = input;
     if (includeCurvature) {
-        gaussianProperty = static_cast<int>(input.NumProp());
+        if (refinementDivisions > 1) {
+            // Install interpolation tangents across regular edges before
+            // subdivision. Edges sharper than 45° remain creases, while
+            // spheres, torus patches, and cylinder walls refine as smooth
+            // surfaces rather than as collections of coplanar facets.
+            outputManifold = outputManifold
+                .SmoothOut(45.0)
+                .Refine(refinementDivisions);
+        }
+        gaussianProperty = static_cast<int>(outputManifold.NumProp());
         meanProperty = gaussianProperty + 1;
-        outputManifold = input.CalculateCurvature(gaussianProperty, meanProperty);
+        outputManifold = outputManifold.CalculateCurvature(gaussianProperty, meanProperty);
     }
 
     manifold::MeshGL gl = outputManifold.GetMeshGL();
@@ -196,6 +208,65 @@ static MeshOutput meshOutput(const manifold::Manifold& input,
     out.triVerts.reserve(gl.triVerts.size());
     for (auto idx : gl.triVerts) {
         out.triVerts.push_back(static_cast<uint32_t>(idx));
+    }
+
+    // Record the strongest crease incident to each vertex. Keeping the angle
+    // rather than a baked threshold lets clients choose what counts as a
+    // singular sample without re-extracting the mesh.
+    struct FaceNormal { float x, y, z; };
+    std::unordered_map<uint64_t, FaceNormal> edgeNormals;
+    out.vertMaxDihedralAngle.assign(static_cast<size_t>(numVerts), 0.0f);
+
+    auto position = [&out](uint32_t index) -> FaceNormal {
+        return {
+            out.vertPos[index * 3],
+            out.vertPos[index * 3 + 1],
+            out.vertPos[index * 3 + 2]
+        };
+    };
+    auto edgeKey = [](uint32_t a, uint32_t b) -> uint64_t {
+        const uint32_t low = std::min(a, b);
+        const uint32_t high = std::max(a, b);
+        return (static_cast<uint64_t>(low) << 32) | high;
+    };
+    auto visitEdge = [&edgeNormals, &out, &edgeKey](
+        uint32_t a, uint32_t b, FaceNormal normal
+    ) {
+        const uint64_t key = edgeKey(a, b);
+        auto inserted = edgeNormals.emplace(key, normal);
+        if (inserted.second) return;
+
+        const FaceNormal other = inserted.first->second;
+        const float dot = std::max(-1.0f, std::min(1.0f,
+            normal.x * other.x + normal.y * other.y + normal.z * other.z
+        ));
+        const float degrees = std::acos(dot) * 180.0f / 3.14159265358979323846f;
+        out.vertMaxDihedralAngle[a] = std::max(out.vertMaxDihedralAngle[a], degrees);
+        out.vertMaxDihedralAngle[b] = std::max(out.vertMaxDihedralAngle[b], degrees);
+    };
+
+    for (size_t t = 0; t + 2 < out.triVerts.size(); t += 3) {
+        const uint32_t i0 = out.triVerts[t];
+        const uint32_t i1 = out.triVerts[t + 1];
+        const uint32_t i2 = out.triVerts[t + 2];
+        const FaceNormal a = position(i0);
+        const FaceNormal b = position(i1);
+        const FaceNormal c = position(i2);
+        FaceNormal normal {
+            (b.y - a.y) * (c.z - a.z) - (b.z - a.z) * (c.y - a.y),
+            (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z),
+            (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+        };
+        const float length = std::sqrt(
+            normal.x * normal.x + normal.y * normal.y + normal.z * normal.z
+        );
+        if (length <= 1e-12f) continue;
+        normal.x /= length;
+        normal.y /= length;
+        normal.z /= length;
+        visitEdge(i0, i1, normal);
+        visitEdge(i1, i2, normal);
+        visitEdge(i2, i0, normal);
     }
 
     // ── Per-face normals (computed on the fly) ─────────────────────────────
@@ -250,9 +321,9 @@ MeshOutput ManifoldShape::getMesh() const {
     return meshOutput(d_->m, false);
 }
 
-MeshOutput ManifoldShape::getMeshWithCurvature() const {
+MeshOutput ManifoldShape::getMeshWithCurvature(int refinementDivisions) const {
     if (!d_) return {};
-    return meshOutput(d_->m, true);
+    return meshOutput(d_->m, true, refinementDivisions);
 }
 
 // ─── Info ──────────────────────────────────────────────────────────────────────

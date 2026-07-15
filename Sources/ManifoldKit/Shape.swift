@@ -119,9 +119,14 @@ public struct Solid: @unchecked Sendable {
     /// Pass `true` to ask Manifold to estimate Gaussian and mean curvature at
     /// every output vertex. The default remains curvature-free so existing
     /// callers do not pay for an analysis they do not use.
-    public func meshData(includingCurvature: Bool = false) -> MeshData? {
+    public func meshData(
+        includingCurvature: Bool = false,
+        curvatureRefinement: Int = 1
+    ) -> MeshData? {
         MeshData.from(
-            includingCurvature ? native.getMeshWithCurvature() : native.getMesh()
+            includingCurvature
+                ? native.getMeshWithCurvature(Int32(max(1, curvatureRefinement)))
+                : native.getMesh()
         )
     }
 
