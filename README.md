@@ -26,6 +26,27 @@ swift build
 
 Or open the package in Xcode after bootstrapping.
 
+## Curvature fields
+
+Mesh extraction remains lightweight by default. Request Manifold's native
+per-vertex Gaussian and mean curvature estimates explicitly when needed:
+
+```swift
+let mesh = solid.meshData(includingCurvature: true)
+mesh?.gaussianCurvature
+mesh?.meanCurvature
+mesh?.hasCurvature
+```
+
+The two curvature arrays are empty for the default `meshData()` call and have
+one value per output vertex when curvature was requested.
+
+Run the package tests with:
+
+```bash
+swift test
+```
+
 ## Layout
 
 - `Sources/ManifoldBridge`: thin C++ wrapper imported by Swift C++ interop

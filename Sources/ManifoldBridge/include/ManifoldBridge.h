@@ -35,10 +35,14 @@
 ///
 /// vertPos:    [x₀,y₀,z₀,  x₁,y₁,z₁, …]  – 3 floats per vertex
 /// vertNormal: [nx₀,ny₀,nz₀, …]            – 3 floats per vertex (may be empty)
+/// vertGaussianCurvature: [K₀,K₁,K₂, …]     – 1 float per vertex (optional)
+/// vertMeanCurvature:     [H₀,H₁,H₂, …]     – 1 float per vertex (optional)
 /// triVerts:   [i₀,i₁,i₂,  i₃,i₄,i₅, …]   – 3 uint32 indices per triangle
 struct MeshOutput {
     std::vector<float>    vertPos;
     std::vector<float>    vertNormal;
+    std::vector<float>    vertGaussianCurvature;
+    std::vector<float>    vertMeanCurvature;
     std::vector<uint32_t> triVerts;
     bool valid = false;
 
@@ -50,6 +54,20 @@ struct MeshOutput {
 
     const float*    vertNormPtr()    const SWIFT_RETURNS_INDEPENDENT_VALUE { return vertNormal.data(); }
     std::size_t     vertNormCount()  const { return vertNormal.size(); }
+
+    const float* vertGaussianCurvaturePtr() const SWIFT_RETURNS_INDEPENDENT_VALUE {
+        return vertGaussianCurvature.data();
+    }
+    std::size_t vertGaussianCurvatureCount() const {
+        return vertGaussianCurvature.size();
+    }
+
+    const float* vertMeanCurvaturePtr() const SWIFT_RETURNS_INDEPENDENT_VALUE {
+        return vertMeanCurvature.data();
+    }
+    std::size_t vertMeanCurvatureCount() const {
+        return vertMeanCurvature.size();
+    }
 
     const uint32_t* triVertsPtr()    const SWIFT_RETURNS_INDEPENDENT_VALUE { return triVerts.data(); }
     std::size_t     triVertsCount()  const { return triVerts.size(); }
@@ -124,6 +142,11 @@ public:
     // ── Mesh extraction ────────────────────────────────────────────────────
 
     MeshOutput getMesh() const;
+
+    /// Extract the same mesh with Manifold's per-vertex Gaussian and mean
+    /// curvature estimates appended to the output. Curvature is computed only
+    /// for this extraction and does not modify the wrapped solid.
+    MeshOutput getMeshWithCurvature() const;
 
     // ── Info ───────────────────────────────────────────────────────────────
 

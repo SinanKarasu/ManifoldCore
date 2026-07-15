@@ -114,8 +114,15 @@ public struct Solid: @unchecked Sendable {
 
     // ── Mesh output ───────────────────────────────────────────────────────
 
-    public func meshData() -> MeshData? {
-        MeshData.from(native.getMesh())
+    /// Extract a render-ready triangle mesh.
+    ///
+    /// Pass `true` to ask Manifold to estimate Gaussian and mean curvature at
+    /// every output vertex. The default remains curvature-free so existing
+    /// callers do not pay for an analysis they do not use.
+    public func meshData(includingCurvature: Bool = false) -> MeshData? {
+        MeshData.from(
+            includingCurvature ? native.getMeshWithCurvature() : native.getMesh()
+        )
     }
 
     // ── Info ──────────────────────────────────────────────────────────────

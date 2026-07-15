@@ -148,11 +148,21 @@ ManifoldShape ManifoldShape::mirror(float nx, float ny, float nz) const {
 
 // ─── Mesh extraction ──────────────────────────────────────────────────────────
 
-MeshOutput ManifoldShape::getMesh() const {
+static MeshOutput meshOutput(const manifold::Manifold& input,
+                             bool includeCurvature) {
     MeshOutput out;
-    if (!d_ || d_->m.IsEmpty()) return out;
+    if (input.IsEmpty()) return out;
 
-    manifold::MeshGL gl = d_->m.GetMeshGL();
+    int gaussianProperty = -1;
+    int meanProperty = -1;
+    manifold::Manifold outputManifold = input;
+    if (includeCurvature) {
+        gaussianProperty = static_cast<int>(input.NumProp());
+        meanProperty = gaussianProperty + 1;
+        outputManifold = input.CalculateCurvature(gaussianProperty, meanProperty);
+    }
+
+    manifold::MeshGL gl = outputManifold.GetMeshGL();
 
     const int numProp = gl.numProp;  // typically 3 (x,y,z) or more if normals embedded
     const int numVerts = static_cast<int>(gl.vertProperties.size()) / numProp;
@@ -163,6 +173,23 @@ MeshOutput ManifoldShape::getMesh() const {
         out.vertPos.push_back(gl.vertProperties[v * numProp + 0]);
         out.vertPos.push_back(gl.vertProperties[v * numProp + 1]);
         out.vertPos.push_back(gl.vertProperties[v * numProp + 2]);
+    }
+
+    if (includeCurvature) {
+        const int gaussianChannel = 3 + gaussianProperty;
+        const int meanChannel = 3 + meanProperty;
+        if (gaussianChannel >= numProp || meanChannel >= numProp) return out;
+
+        out.vertGaussianCurvature.reserve(static_cast<size_t>(numVerts));
+        out.vertMeanCurvature.reserve(static_cast<size_t>(numVerts));
+        for (int v = 0; v < numVerts; ++v) {
+            out.vertGaussianCurvature.push_back(
+                gl.vertProperties[v * numProp + gaussianChannel]
+            );
+            out.vertMeanCurvature.push_back(
+                gl.vertProperties[v * numProp + meanChannel]
+            );
+        }
     }
 
     // ── Triangle indices ───────────────────────────────────────────────────
@@ -218,10 +245,24 @@ MeshOutput ManifoldShape::getMesh() const {
     return out;
 }
 
+MeshOutput ManifoldShape::getMesh() const {
+    if (!d_) return {};
+    return meshOutput(d_->m, false);
+}
+
+MeshOutput ManifoldShape::getMeshWithCurvature() const {
+    if (!d_) return {};
+    return meshOutput(d_->m, true);
+}
+
 // ─── Info ──────────────────────────────────────────────────────────────────────
 
-int  ManifoldShape::numVerts()    const { return d_ ? d_->m.NumVert() : 0; }
-int  ManifoldShape::numTris()     const { return d_ ? d_->m.NumTri()  : 0; }
+int  ManifoldShape::numVerts()    const {
+    return d_ ? static_cast<int>(d_->m.NumVert()) : 0;
+}
+int  ManifoldShape::numTris()     const {
+    return d_ ? static_cast<int>(d_->m.NumTri()) : 0;
+}
 bool ManifoldShape::isEmpty()     const { return !d_ || d_->m.IsEmpty(); }
 
 bool ManifoldShape::isValid() const {

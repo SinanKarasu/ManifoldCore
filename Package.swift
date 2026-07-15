@@ -67,6 +67,14 @@ let package = Package(
                 .interoperabilityMode(.Cxx),
             ]
         ),
+        .testTarget(
+            name: "ManifoldKitTests",
+            dependencies: ["ManifoldKit"],
+            path: "Tests/ManifoldKitTests",
+            swiftSettings: [
+                .interoperabilityMode(.Cxx),
+            ]
+        ),
     ],
     cxxLanguageStandard: .cxx17
 )

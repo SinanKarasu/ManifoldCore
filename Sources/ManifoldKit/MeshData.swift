@@ -15,13 +15,18 @@ import simd
 
 /// A triangle mesh ready for RealityKit's MeshDescriptor.
 public struct MeshData: Sendable, Equatable {
-    public let positions:  [SIMD3<Float>]
-    public let normals:    [SIMD3<Float>]
-    public let indices:    [UInt32]
+    public let positions:         [SIMD3<Float>]
+    public let normals:           [SIMD3<Float>]
+    public let indices:           [UInt32]
+    public let gaussianCurvature: [Float]
+    public let meanCurvature:     [Float]
 
     public var vertexCount:   Int  { positions.count }
     public var triangleCount: Int  { indices.count / 3 }
     public var isEmpty:       Bool { positions.isEmpty }
+    public var hasCurvature:   Bool {
+        gaussianCurvature.count == vertexCount && meanCurvature.count == vertexCount
+    }
 }
 
 // ─── Conversion from C++ MeshOutput ──────────────────────────────────────────
@@ -78,6 +83,33 @@ extension MeshData {
             return nil
         }
 
-        return MeshData(positions: positions, normals: normals, indices: indices)
+        // ── Optional curvature fields ──────────────────────────────────────
+        let gaussianCurvature = scalarField(
+            pointer: out.vertGaussianCurvaturePtr(),
+            count: Int(out.vertGaussianCurvatureCount()),
+            expectedCount: vertCount
+        )
+        let meanCurvature = scalarField(
+            pointer: out.vertMeanCurvaturePtr(),
+            count: Int(out.vertMeanCurvatureCount()),
+            expectedCount: vertCount
+        )
+
+        return MeshData(
+            positions: positions,
+            normals: normals,
+            indices: indices,
+            gaussianCurvature: gaussianCurvature,
+            meanCurvature: meanCurvature
+        )
+    }
+
+    private static func scalarField(
+        pointer: UnsafePointer<Float>?,
+        count: Int,
+        expectedCount: Int
+    ) -> [Float] {
+        guard count == expectedCount, let pointer else { return [] }
+        return Array(UnsafeBufferPointer(start: pointer, count: count))
     }
 }
