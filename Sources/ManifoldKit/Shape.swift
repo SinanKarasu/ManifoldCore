@@ -68,6 +68,24 @@ public struct Solid: @unchecked Sendable {
         ))
     }
 
+    /// The solid bounded by an indexed triangle mesh, with three indices per
+    /// triangle, counter-clockwise seen from outside.
+    ///
+    /// Returns nil unless the indices describe a closed, oriented surface.
+    /// Manifold checks connectivity, not whether the surface crosses itself.
+    public init?(positions: [SIMD3<Float>], indices: [UInt32]) {
+        guard !positions.isEmpty, !indices.isEmpty, indices.count.isMultiple(of: 3) else { return nil }
+        let coordinates = positions.flatMap { [$0.x, $0.y, $0.z] }
+        let shape = coordinates.withUnsafeBufferPointer { vertices in
+            indices.withUnsafeBufferPointer { triangles in
+                ManifoldShape.makeFromMesh(vertices.baseAddress!, positions.count,
+                                           triangles.baseAddress!, indices.count / 3)
+            }
+        }
+        guard shape.isValid(), !shape.isEmpty() else { return nil }
+        self.init(shape)
+    }
+
     // ── Boolean CSG ───────────────────────────────────────────────────────
 
     /// Union – A ∪ B

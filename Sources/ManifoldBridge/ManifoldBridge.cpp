@@ -116,6 +116,15 @@ ManifoldShape ManifoldShape::makeTorus(float majorRadius, float minorRadius,
     return makeShape(Manifold::Revolve(profile, toroidalSegments));
 }
 
+ManifoldShape ManifoldShape::makeFromMesh(const float* positions, std::size_t vertexCount,
+                                          const uint32_t* triangles, std::size_t triangleCount) {
+    manifold::MeshGL mesh;
+    mesh.numProp = 3;
+    mesh.vertProperties.assign(positions, positions + vertexCount * 3);
+    mesh.triVerts.assign(triangles, triangles + triangleCount * 3);
+    return makeShape(manifold::Manifold(mesh));
+}
+
 // ─── Boolean CSG ──────────────────────────────────────────────────────────────
 
 ManifoldShape ManifoldShape::add(const ManifoldShape& other) const {

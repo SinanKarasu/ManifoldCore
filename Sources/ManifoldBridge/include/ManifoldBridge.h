@@ -126,6 +126,13 @@ public:
                                     int toroidalSegments = 64,
                                     int poloidalSegments = 16);
 
+    /// Solid bounded by an indexed triangle mesh: 3 floats per vertex, 3 indices
+    /// per triangle, counter-clockwise seen from outside. The indices must
+    /// already describe a closed, oriented surface; otherwise the result is
+    /// empty and isValid() is false.
+    static ManifoldShape makeFromMesh(const float* positions, std::size_t vertexCount,
+                                      const uint32_t* triangles, std::size_t triangleCount);
+
     // ── Boolean CSG ────────────────────────────────────────────────────────
 
     /// Union (A ∪ B)
